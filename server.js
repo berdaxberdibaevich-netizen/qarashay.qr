@@ -148,7 +148,10 @@ export function createApp(cfg) {
   app.post('/api/click/complete', click.complete);
 
   // ---------- kassa (cashier) ----------
-  const secret = randomBytes(32);
+  // signing key kept in the database, so the kassa stays logged in across restarts and deploys
+  db.exec('CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+  db.prepare('INSERT OR IGNORE INTO settings (k, v) VALUES (?, ?)').run('kassa_secret', randomBytes(32).toString('hex'));
+  const secret = Buffer.from(db.prepare('SELECT v FROM settings WHERE k = ?').get('kassa_secret').v, 'hex');
   const token = () => createHmac('sha256', secret).update(`kassa:${cfg.kassaPin}`).digest('hex');
   const cookie = (req) => (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith('kassa='))?.slice(6) || '';
   const authed = (req) => {

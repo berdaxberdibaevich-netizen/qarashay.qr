@@ -157,6 +157,26 @@ test('kassa login is limited after 10 tries', async () => {
   assert.equal((await post('/api/kassa/login', { pin: '4321' })).status, 429);
 });
 
+test('kassa stays logged in after the server restarts', async () => {
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(`${tmpdir()}/qarashay-`);
+  const env = { DB_FILE: `${dir}/q.db`, KASSA_PIN: '5555', PUBLIC_URL: 'https://example.test' };
+  const listen = (app) => new Promise((r) => { const x = app.listen(0, () => r(x)); });
+  try {
+    const s1 = await listen(createApp(config(env)).app);
+    const login = await fetch(`http://127.0.0.1:${s1.address().port}/api/kassa/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: '5555' }) });
+    const cookie = login.headers.get('set-cookie').split(';')[0];
+    s1.close();
+    const s2 = await listen(createApp(config(env)).app);
+    assert.equal((await fetch(`http://127.0.0.1:${s2.address().port}/api/kassa/orders`, { headers: { cookie } })).status, 200);
+    s2.close();
+    const s3 = await listen(createApp(config({ ...env, KASSA_PIN: '6666' })).app);
+    assert.equal((await fetch(`http://127.0.0.1:${s3.address().port}/api/kassa/orders`, { headers: { cookie } })).status, 401, 'a new PIN logs everyone out');
+    s3.close();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('without keys and without DEMO_PAYMENTS=1 nobody can pay or fake a payment', async () => {
   const { app } = createApp(config({ DB_FILE: ':memory:', KASSA_PIN: '1', PUBLIC_URL: 'https://example.test' }));
   const s = await new Promise((r) => { const x = app.listen(0, () => r(x)); });

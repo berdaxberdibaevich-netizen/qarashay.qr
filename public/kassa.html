@@ -80,7 +80,7 @@ let flash = new Set();
 let ctx = null;
 $('#sound').onclick = () => {
   ctx = ctx || new AudioContext(); ctx.resume();
-  $('#sound').textContent = '🔔 Звук включён'; beep();
+  $('#sound').textContent = '🔔 Звук включён'; beep(); keepAwake();
 };
 function beep() {
   if (!ctx) return;
@@ -159,15 +159,41 @@ document.addEventListener('click', async (e) => {
   }
 });
 
-let es = null;
+// keep a tablet/phone screen awake while the kassa is open
+let wake = null;
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.onrelease = () => { wake = null; }; } } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); if (!$('#app').hidden) reload().catch(() => {}); } });
+
+// full list from the server: also catches anything missed while the connection was down
+async function reload() {
+  const d = await api('/api/kassa/orders');
+  const known = new Set(orders.keys());
+  orders.clear(); for (const o of d.orders) orders.set(o.id, o);
+  if (known.size && d.orders.some((o) => !known.has(o.id) && o.payment === 'paid')) beep();
+  draw();
+}
+
+let es = null, refresher = null;
 async function start() {
   $('#login').hidden = true; $('#app').hidden = false;
-  const d = await api('/api/kassa/orders');
-  orders.clear(); for (const o of d.orders) orders.set(o.id, o); draw();
+  await reload();
+  keepAwake();
+  clearInterval(refresher); refresher = setInterval(() => reload().catch(() => {}), 60000);
   es?.close();
   es = new EventSource('/api/kassa/stream');
-  es.onopen = () => { $('#live').classList.add('on'); $('#live span').textContent = 'онлайн'; };
-  es.onerror = () => { $('#live').classList.remove('on'); $('#live span').textContent = 'нет связи…'; };
+  let opened = false;
+  es.onopen = () => {
+    $('#live').classList.add('on'); $('#live span').textContent = 'онлайн';
+    if (opened) reload().catch(() => {}); // reconnected: fetch what came in meanwhile
+    opened = true;
+  };
+  es.onerror = () => {
+    $('#live').classList.remove('on'); $('#live span').textContent = 'нет связи…';
+    // the browser gave up (e.g. login expired): start over, which shows the PIN form if needed
+    if (es.readyState === EventSource.CLOSED) setTimeout(() => start().catch(() => {}), 5000);
+  };
   es.addEventListener('order', (ev) => {
     const { order, kind } = JSON.parse(ev.data);
     const before = orders.get(order.id);
@@ -178,7 +204,7 @@ async function start() {
     draw();
   });
 }
-function showLogin() { es?.close(); $('#app').hidden = true; $('#login').hidden = false; $('#pin').focus(); }
+function showLogin() { es?.close(); clearInterval(refresher); $('#app').hidden = true; $('#login').hidden = false; $('#pin').focus(); }
 $('#login').onsubmit = async (e) => {
   e.preventDefault();
   const r = await fetch('/api/kassa/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: $('#pin').value }) });
