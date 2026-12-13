@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#FEF7F2">
+<title>Мой заказ · QARASHAY</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+.wrap{max-width:560px;margin:0 auto;padding:18px}
+.num{font:800 15px Montserrat;color:var(--mu);margin:18px 0 0}
+h1{font:800 34px/1.1 Montserrat;color:var(--red);margin:4px 0 14px}
+.steps{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:10px}
+.steps li{display:flex;align-items:center;gap:12px;font-weight:700;color:#b9aaa4}
+.steps li i{width:28px;height:28px;border-radius:999px;border:3px solid currentColor;flex:none;display:grid;place-items:center;font-style:normal;font-size:14px}
+.steps li.done{color:var(--ink)}.steps li.done i{background:var(--red);border-color:var(--red);color:#fff}
+.steps li.now{color:var(--red)}
+.box{background:#fff;border-radius:18px;padding:6px 16px 14px;margin:14px 0}
+.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #eee}
+.row:last-child{border:0}
+.payagain{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.payagain .btn.payme{background:#1aa6a6}.payagain .btn.click{background:#0b6be0}
+.cancel{background:#fdecea;color:#8a1c12;border-radius:14px;padding:14px;font-weight:700}
+</style>
+</head>
+<body>
+<header class="top"><a class="logo" href="/" style="text-decoration:none;font-size:30px">QARASHAY</a></header>
+<main class="wrap" id="root"><p class="muted">Загружаем заказ…</p></main>
+<script type="module">
+const money = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const id = location.pathname.split('/').pop();
+const root = document.getElementById('root');
+const NAMES = { payme: 'Payme', click: 'Click', cash: 'на кассе', demo: 'демо-оплату (без денег)' };
+
+function view({ order: o, methods }) {
+  const paid = o.payment === 'paid';
+  const steps = [
+    ['Оплачено', paid],
+    ['Готовится', paid && ['cooking', 'ready', 'done'].includes(o.status)],
+    ['Готово — заберите или ожидайте', paid && ['ready', 'done'].includes(o.status)],
+  ];
+  const nowIdx = steps.findIndex((s) => !s[1]);
+  const title = o.status === 'cancelled' ? 'Заказ отменён'
+    : !paid ? 'Ожидает оплаты' : o.status === 'ready' ? 'Заказ готов!' : o.status === 'done' ? 'Приятного аппетита!' : 'Заказ принят';
+  root.innerHTML = `
+    <p class="num">Заказ №${o.num} · Стол ${o.table}</p>
+    <h1>${title}</h1>
+    ${o.status === 'cancelled' ? '<p class="cancel">Заказ отменён. Подойдите, пожалуйста, к кассе.</p>' : `
+    <ol class="steps">${steps.map((s, i) => `<li class="${s[1] ? 'done' : i === nowIdx ? 'now' : ''}"><i>${s[1] ? '✓' : i + 1}</i>${s[0]}</li>`).join('')}</ol>`}
+    ${!paid && o.status !== 'cancelled' && o.payment === 'pending' ? `
+      <p class="muted">Оплата ещё не поступила. Если вы уже оплатили, подождите несколько секунд — страница обновится сама.</p>
+      <div class="payagain">${['payme', 'click'].filter((m) => methods[m] !== 'off').map((m) => `<button class="btn ${m}" data-pay="${m}">${NAMES[m]}</button>`).join('')}</div>` : ''}
+    ${paid ? `<p class="muted">Оплачено через ${NAMES[o.method] || o.method}.</p>` : ''}
+    <div class="box">${o.items.map((l) => `<div class="row"><span>${esc(l.name)}${l.size ? ' · ' + l.size : ''} × ${l.qty}</span><b>${money(l.price * l.qty)}</b></div>`).join('')}
+      <div class="row"><b>Итого</b><b style="color:var(--red)">${money(o.total)} сум</b></div></div>
+    ${o.comment ? `<p class="muted">Комментарий: ${esc(o.comment)}</p>` : ''}
+    <a class="btn ghost block" href="/">Вернуться в меню</a>`;
+  return o.status !== 'done' && o.status !== 'cancelled';
+}
+
+root.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-pay]'); if (!b) return;
+  b.disabled = true;
+  const r = await fetch(`/api/orders/${id}/pay`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ method: b.dataset.pay }) });
+  const d = await r.json();
+  if (r.ok && d.payUrl) location.href = d.payUrl; else { b.disabled = false; alert(d.error || 'Ошибка'); }
+});
+
+async function tick() {
+  try {
+    const r = await fetch(`/api/orders/${id}`);
+    if (r.status === 404) { root.innerHTML = '<h1>Заказ не найден</h1><a class="btn ghost block" href="/">В меню</a>'; return; }
+    if (view(await r.json())) setTimeout(tick, 4000);
+  } catch { setTimeout(tick, 6000); }
+}
+tick();
+</script>
+</body>
+</html>

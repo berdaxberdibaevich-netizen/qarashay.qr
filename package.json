@@ -1,0 +1,17 @@
+{
+  "name": "qarashay-order",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "QARASHAY: QR menu, table ordering and card payment (Payme, Click)",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "qrcode": "^1.5.4"
+  }
+}

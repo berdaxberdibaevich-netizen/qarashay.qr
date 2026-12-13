@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#FEF7F2">
+<title>QARASHAY — меню и заказ</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="logo" aria-label="QARASHAY">QARASHAY</div>
+  <button id="tableChip" class="chip-table" type="button">Выбрать стол</button>
+</header>
+<nav id="cats" class="cats" aria-label="Разделы меню"></nav>
+<main id="menu"><p class="muted" style="padding:30px 0">Загружаем меню…</p></main>
+
+<div id="cartBar" class="cartbar" hidden>
+  <button id="openCart" class="btn" type="button"><span id="cartCount">Корзина</span><span id="cartSum"></span></button>
+</div>
+
+<div id="cartSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="cartTitle">
+  <div class="panel">
+    <div class="head"><h3 id="cartTitle">Ваш заказ</h3><button class="x" type="button" data-close aria-label="Закрыть">×</button></div>
+    <p class="muted" id="cartTable"></p>
+    <div id="cartLines"></div>
+    <div class="total"><span>Итого</span><b id="cartTotal"></b></div>
+    <label class="lbl" for="comment">Комментарий</label>
+    <textarea id="comment" maxlength="200" placeholder="Например: без лука, сахар отдельно"></textarea>
+    <p class="lbl">Оплата картой</p>
+    <div class="pay" id="payMethods">
+      <label class="payme"><input type="radio" name="method" value="payme">Payme</label>
+      <label class="click"><input type="radio" name="method" value="click">Click</label>
+    </div>
+    <p class="note-demo" id="demoNote" hidden>Демо-режим: Payme/Click ещё не подключены, оплата будет тестовой.</p>
+    <p class="note-demo" id="offNote" hidden>Онлайн-оплата пока недоступна. Пожалуйста, сделайте заказ на кассе.</p>
+    <p class="err" id="cartErr" role="alert"></p>
+    <button id="checkout" class="btn block" type="button">Оплатить</button>
+  </div>
+</div>
+
+<div id="tableSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="tableTitle">
+  <div class="panel">
+    <div class="head"><h3 id="tableTitle">Ваш стол</h3><button class="x" type="button" data-close aria-label="Закрыть">×</button></div>
+    <p class="muted">Номер написан на QR-коде на вашем столе.</p>
+    <div class="tables" id="tableList"></div>
+  </div>
+</div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

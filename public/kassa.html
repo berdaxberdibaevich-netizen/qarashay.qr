@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Касса · QARASHAY</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+body{background:#f3ebe6}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;padding:14px 20px;background:var(--bg);border-bottom:2px solid var(--line);position:sticky;top:0;z-index:3}
+.bar .logo{font-size:28px}.bar h1{font:800 18px Montserrat;margin:0;color:var(--ink)}
+.bar .sp{flex:1}.stat{font-weight:700}.stat b{color:var(--red)}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--mu)}
+.live i{width:10px;height:10px;border-radius:9px;background:#bbb}.live.on i{background:#22a04b}
+.small{min-height:40px;padding:0 14px;font-size:14px;border-radius:10px}
+.board{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:14px;padding:16px 20px;align-items:start;overflow-x:auto}
+.col h2{font:800 15px Montserrat;text-transform:uppercase;letter-spacing:.06em;margin:4px 2px 10px;display:flex;justify-content:space-between}
+.col h2 span{background:var(--ink);color:#fff;border-radius:999px;padding:0 9px;font-size:13px}
+.col.wait{opacity:.85}
+.o{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;border:2px solid transparent;box-shadow:0 1px 0 #e3d6cf}
+.o.flash{animation:fl 1.2s ease 3;border-color:var(--red)}
+@keyframes fl{50%{background:#ffe9e4}}
+.o .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.o .n{font:800 22px Montserrat}.o .t{font:800 18px Montserrat;color:var(--red)}
+.o .time{color:var(--mu);font-size:13px}
+.o ul{list-style:none;padding:0;margin:10px 0}.o li{padding:3px 0;font-weight:600}.o li b{color:var(--red)}
+.o .cm{background:#fff4d6;border-radius:8px;padding:6px 9px;font-size:14px;margin:6px 0}
+.o .ft{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0 10px}
+.pay{font-size:13px;font-weight:800;border-radius:8px;padding:4px 8px}
+.pay.paid{background:#e3f4e8;color:var(--ok)}.pay.pending{background:#fff1dc;color:var(--warn)}.pay.cancelled{background:#fdecea;color:#8a1c12}
+.pay.demo{background:#ffe08a;color:#5a3d00}
+.acts{display:flex;flex-wrap:wrap;gap:8px}.acts .btn{flex:1}
+.link{background:none;border:0;color:var(--mu);text-decoration:underline;font-size:13px;padding:8px 0 0}
+.empty{color:var(--mu);font-size:14px;padding:6px 2px}
+#login{max-width:360px;margin:12vh auto;background:#fff;border-radius:20px;padding:26px;text-align:center}
+#login input{width:100%;font:800 28px Montserrat;text-align:center;letter-spacing:.3em;padding:12px;border:2px solid #e1d2cb;border-radius:12px;margin:14px 0}
+.done-list{padding:0 20px 30px}.done-list summary{cursor:pointer;font-weight:700;padding:8px 0}
+.done-list table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:14px}
+.done-list td{padding:8px 10px;border-bottom:1px solid #eee}
+</style>
+</head>
+<body>
+<form id="login" hidden>
+  <div class="logo" style="font-size:30px">QARASHAY</div>
+  <p class="muted">Касса · введите PIN</p>
+  <input id="pin" inputmode="numeric" autocomplete="off" aria-label="PIN" required>
+  <p class="err" id="loginErr"></p>
+  <button class="btn block">Войти</button>
+</form>
+
+<div id="app" hidden>
+  <div class="bar">
+    <div class="logo">QARASHAY</div><h1>Касса</h1>
+    <span class="live" id="live"><i></i><span>нет связи</span></span>
+    <span class="sp"></span>
+    <span class="stat">Сегодня: <b id="statN">0</b> заказов · <b id="statSum">0</b> сум</span>
+    <button class="btn small ghost" id="sound" type="button">🔔 Включить звук</button>
+    <a class="btn small ghost" href="/qr" target="_blank">QR-коды</a>
+  </div>
+  <div class="board">
+    <section class="col wait"><h2>Ожидают оплаты <span id="c-wait">0</span></h2><div id="wait"></div></section>
+    <section class="col"><h2>Новые <span id="c-new">0</span></h2><div id="new"></div></section>
+    <section class="col"><h2>Готовятся <span id="c-cooking">0</span></h2><div id="cooking"></div></section>
+    <section class="col"><h2>Готовы <span id="c-ready">0</span></h2><div id="ready"></div></section>
+  </div>
+  <details class="done-list"><summary>Выданные и отменённые сегодня (<span id="c-done">0</span>)</summary><table id="done"></table></details>
+</div>
+
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const money = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const time = (ms) => new Date(ms).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+const PAY = { paid: 'Оплачено', pending: 'Ждём оплату', cancelled: 'Оплата отменена' };
+const VIA = { payme: 'Payme', click: 'Click', cash: 'касса' };
+const orders = new Map();
+let flash = new Set();
+
+// ---- sound ----
+let ctx = null;
+$('#sound').onclick = () => {
+  ctx = ctx || new AudioContext(); ctx.resume();
+  $('#sound').textContent = '🔔 Звук включён'; beep();
+};
+function beep() {
+  if (!ctx) return;
+  [0, 0.18, 0.36].forEach((t, i) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = [880, 1175, 1568][i]; o.type = 'sine';
+    g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
+    g.gain.exponentialRampToValueAtTime(0.35, ctx.currentTime + t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.3);
+    o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.32);
+  });
+}
+
+function badge(o) {
+  if (o.payment === 'paid' && o.method === 'demo') return '<span class="pay demo">ДЕМО — деньги не получены</span>';
+  return `<span class="pay ${o.payment}">${PAY[o.payment]}${o.payment === 'paid' ? ' · ' + (VIA[o.method] || o.method) : ''}</span>`;
+}
+
+function card(o) {
+  const act = [];
+  if (o.payment === 'pending' && o.status !== 'cancelled') act.push(`<button class="btn small ghost" data-paid="${o.id}">Оплачено на кассе</button>`);
+  if (o.payment === 'paid') {
+    if (o.status === 'new') act.push(`<button class="btn small" data-st="cooking" data-id="${o.id}">Готовится →</button>`);
+    if (o.status === 'cooking') act.push(`<button class="btn small" data-st="ready" data-id="${o.id}">Готово →</button>`);
+    if (o.status === 'ready') act.push(`<button class="btn small" data-st="done" data-id="${o.id}">Выдан ✓</button>`);
+  }
+  return `<article class="o ${flash.has(o.id) ? 'flash' : ''}">
+    <div class="h"><span class="n">№${o.num}</span><span class="t">Стол ${o.table}</span></div>
+    <div class="time">${time(o.created_at)}</div>
+    <ul>${o.items.map((l) => `<li><b>${l.qty}×</b> ${esc(l.name)}${l.size ? ' · ' + l.size : ''}</li>`).join('')}</ul>
+    ${o.comment ? `<div class="cm">${esc(o.comment)}</div>` : ''}
+    <div class="ft">${badge(o)}<b>${money(o.total)} сум</b></div>
+    <div class="acts">${act.join('')}</div>
+    ${o.status !== 'done' && o.status !== 'cancelled' ? `<button class="link" data-st="cancelled" data-id="${o.id}">Отменить заказ</button>` : ''}
+  </article>`;
+}
+
+function draw() {
+  const all = [...orders.values()].sort((a, b) => a.created_at - b.created_at);
+  const cols = { wait: [], new: [], cooking: [], ready: [] }, done = [];
+  for (const o of all) {
+    if (o.status === 'done' || o.status === 'cancelled') done.push(o);
+    else if (o.payment !== 'paid') cols.wait.push(o);
+    else cols[o.status]?.push(o);
+  }
+  for (const [k, list] of Object.entries(cols)) {
+    $('#' + k).innerHTML = list.map(card).join('') || '<p class="empty">Пусто</p>';
+    $('#c-' + k).textContent = list.length;
+  }
+  $('#c-done').textContent = done.length;
+  $('#done').innerHTML = done.reverse().map((o) => `<tr><td>№${o.num}</td><td>Стол ${o.table}</td><td>${time(o.created_at)}</td>
+    <td>${o.items.map((l) => `${l.qty}× ${esc(l.name)}`).join(', ')}</td><td>${money(o.total)}</td><td>${o.status === 'done' ? 'Выдан' : 'Отменён'}</td></tr>`).join('');
+  // real money only: demo payments are not counted
+  const paid = all.filter((o) => o.payment === 'paid' && o.method !== 'demo' && o.status !== 'cancelled');
+  $('#statN').textContent = paid.length;
+  $('#statSum').textContent = money(paid.reduce((s, o) => s + o.total, 0));
+}
+
+async function api(url, body) {
+  const r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  if (r.status === 401) { showLogin(); throw new Error('auth'); }
+  return r.json();
+}
+
+document.addEventListener('click', async (e) => {
+  const st = e.target.closest('[data-st]');
+  if (st) {
+    if (st.dataset.st === 'cancelled' && !confirm('Отменить этот заказ?')) return;
+    const d = await api(`/api/kassa/orders/${st.dataset.id}/status`, { status: st.dataset.st });
+    if (d.order) { orders.set(d.order.id, d.order); draw(); }
+  }
+  const pd = e.target.closest('[data-paid]');
+  if (pd && confirm('Клиент оплатил на кассе?')) {
+    const d = await api(`/api/kassa/orders/${pd.dataset.paid}/paid`, {});
+    if (d.order) { orders.set(d.order.id, d.order); draw(); }
+  }
+});
+
+let es = null;
+async function start() {
+  $('#login').hidden = true; $('#app').hidden = false;
+  const d = await api('/api/kassa/orders');
+  orders.clear(); for (const o of d.orders) orders.set(o.id, o); draw();
+  es?.close();
+  es = new EventSource('/api/kassa/stream');
+  es.onopen = () => { $('#live').classList.add('on'); $('#live span').textContent = 'онлайн'; };
+  es.onerror = () => { $('#live').classList.remove('on'); $('#live span').textContent = 'нет связи…'; };
+  es.addEventListener('order', (ev) => {
+    const { order, kind } = JSON.parse(ev.data);
+    const before = orders.get(order.id);
+    orders.set(order.id, order);
+    if (kind === 'paid' || (!before && order.payment === 'paid')) {
+      flash.add(order.id); setTimeout(() => { flash.delete(order.id); }, 4000); beep();
+    }
+    draw();
+  });
+}
+function showLogin() { es?.close(); $('#app').hidden = true; $('#login').hidden = false; $('#pin').focus(); }
+$('#login').onsubmit = async (e) => {
+  e.preventDefault();
+  const r = await fetch('/api/kassa/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: $('#pin').value }) });
+  if (r.ok) start(); else $('#loginErr').textContent = r.status === 429 ? 'Слишком много попыток, подождите 15 минут' : 'Неверный PIN';
+};
+start().catch(() => {});
+</script>
+</body>
+</html>
