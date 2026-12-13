@@ -29,29 +29,54 @@ function lines() {
   return out;
 }
 
+// line icons, drawn with the text colour
+const svg = (d) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  leaf: svg('<path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14z"/><path d="M5 19l8-8"/>'),
+  burger: svg('<path d="M4 11c0-3.9 3.6-6.5 8-6.5s8 2.6 8 6.5z"/><path d="M3 14.5h18"/><path d="M5 17.5h14a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 17.5z"/>'),
+  hotdog: svg('<rect x="2.5" y="8.5" width="19" height="8" rx="4"/><path d="M5.5 12.5c1.5-1.2 3 1.2 4.5 0s3 1.2 4.5 0 3 1.2 4.5 0"/>'),
+  coffee: svg('<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M9 3.5c0 1 1 1.5 1 2.5M12.5 3.5c0 1 1 1.5 1 2.5"/>'),
+  tea: svg('<path d="M4 10h13v3a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M10.5 10V6.5l2.5 1.5"/>'),
+  glass: svg('<path d="M6 5h12l-1.6 15H7.6z"/><path d="M6.6 10h10.8"/><path d="M13 10l2.5-7.5H18"/>'),
+  bubble: svg('<path d="M6 8h12l-1.4 12H7.4z"/><path d="M5 8h14"/><path d="M12 8l2.2-5.5"/><circle cx="10" cy="16.5" r=".9"/><circle cx="13.2" cy="17.3" r=".9"/><circle cx="13.6" cy="14.4" r=".9"/>'),
+  drop: svg('<path d="M12 3.5s6 6.3 6 10.3a6 6 0 0 1-12 0c0-4 6-10.3 6-10.3z"/>'),
+};
+const CAT_ICON = {
+  burgers: 'burger', hotdogs: 'hotdog', coffee: 'coffee', raf: 'coffee', 'ice-coffee': 'glass', bumble: 'glass', 'no-coffee': 'coffee',
+  tea: 'tea', mojito: 'glass', lemonade: 'glass', 'long-drinks': 'glass', 'ice-tea': 'glass', addons: 'drop',
+};
+const minPrice = (c) => Math.min(...c.items.map((it) => (typeof it.price === 'number' ? it.price : Math.min(it.price.M, it.price.L))));
+
 function render() {
   const nav = $('#cats'), main = $('#menu');
   nav.innerHTML = ''; main.innerHTML = '';
+  // "popular": the categories that have a photo
+  const pop = MENU.flatMap((g) => g.cats).filter((c) => c.img);
+  $('#popular').innerHTML = pop.map((c) => `<a class="pop" href="#cat-${c.id}" aria-label="${esc(c.title)}, от ${money(minPrice(c))} сум">
+      <span class="ph"><img src="${c.img}" alt="" loading="lazy"></span><b>${esc(c.title)}</b><span>от ${money(minPrice(c))}</span></a>`).join('');
+  $('#popularWrap').hidden = pop.length === 0;
   for (const g of MENU) {
-    main.insertAdjacentHTML('beforeend', `<p class="group">${esc(g.group)}</p>`);
+    main.insertAdjacentHTML('beforeend', `<p class="group">${ICON.leaf}<span>${esc(g.group)}</span>${ICON.leaf}</p>`);
     for (const c of g.cats) {
       nav.insertAdjacentHTML('beforeend', `<a href="#cat-${c.id}" data-cat="${c.id}">${esc(c.title)}${c.sub ? ' · ' + esc(c.sub.split(' ')[0]) : ''}</a>`);
       const rows = c.items.map((it) => {
         items.set(it.id, it);
         const sized = typeof it.price !== 'number';
-        const price = sized ? `${money(it.price.M)} / ${money(it.price.L)}` : money(it.price);
-        const btns = sized
-          ? ['M', 'L'].map((s) => `<button class="add" type="button" data-id="${it.id}" data-size="${s}" aria-label="Добавить ${esc(it.name)} ${s}">+ ${s} · ${money(it.price[s])}<span class="q" hidden></span></button>`).join('')
-          : `<button class="add" type="button" data-id="${it.id}" aria-label="Добавить ${esc(it.name)}">+ Добавить<span class="q" hidden></span></button>`;
-        return `<div class="item"><div class="nm">${esc(it.name)}</div><div class="pr">${price}</div>
-          ${it.desc ? `<div class="ds">${esc(it.desc)}</div>` : ''}<div class="adds">${btns}</div></div>`;
+        const buy = sized
+          ? `<div class="sizes">${['M', 'L'].map((s) => `<button class="add sz" type="button" data-id="${it.id}" data-size="${s}" aria-label="Добавить ${esc(it.name)} ${s}">${s} <em>${money(it.price[s])}</em><span class="plus">${ICON.plus}</span><span class="q" hidden></span></button>`).join('')}</div>`
+          : `<div class="buy"><b class="pr">${money(it.price)}</b><button class="add" type="button" data-id="${it.id}" aria-label="Добавить ${esc(it.name)}">${ICON.plus}<span class="q" hidden></span></button></div>`;
+        return `<article class="item"><div><h3 class="nm">${esc(it.name)}</h3>${it.desc ? `<p class="ds">${esc(it.desc)}</p>` : ''}</div>${buy}</article>`;
       }).join('');
       main.insertAdjacentHTML('beforeend', `<section class="cat" id="cat-${c.id}">
-        ${c.img ? `<img src="${c.img}" alt="" loading="lazy">` : ''}
-        <h2>${esc(c.title)}${c.size ? `<small>${esc(c.size)}</small>` : ''}</h2>
-        ${c.sub ? `<p class="sub">${esc(c.sub)}</p>` : ''}${rows}</section>`);
+        <div class="cat-head"><span class="ic">${ICON[CAT_ICON[c.id] || 'bubble']}</span>
+          <div><h2>${esc(c.title)}</h2>${c.sub ? `<p class="sub">${esc(c.sub)}</p>` : ''}</div>
+          ${c.size ? `<span class="size">${esc(c.size)}</span>` : ''}</div>
+        ${c.img ? `<div class="banner"><img src="${c.img}" alt="" loading="lazy"></div>` : ''}
+        <div class="items">${rows}</div></section>`);
     }
   }
+  main.insertAdjacentHTML('beforeend', '<p class="foot"><span class="logo">QARASHAY</span>Заказ со стола · оплата Payme и Click</p>');
   // highlight the category being read
   const sections = [...main.querySelectorAll('.cat')];
   let current = null, queued = false;
@@ -65,7 +90,10 @@ function render() {
     const on = nav.querySelector('a.on');
     if (on) nav.scrollTo({ left: on.offsetLeft - nav.clientWidth / 2 + on.clientWidth / 2, behavior: 'smooth' });
   };
-  addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(mark); } }, { passive: true });
+  addEventListener('scroll', () => {
+    $('#top').classList.toggle('scrolled', scrollY > 4);
+    if (!queued) { queued = true; requestAnimationFrame(mark); }
+  }, { passive: true });
   mark();
   refresh();
 }

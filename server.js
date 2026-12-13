@@ -200,7 +200,7 @@ export function createApp(cfg) {
     const cards = [];
     for (let t = 1; t <= cfg.tables; t++) {
       const url = `${cfg.publicUrl}/?t=${t}`;
-      const svg = await QRCode.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#870405', light: '#0000' } });
+      const svg = await QRCode.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#2F4A35', light: '#0000' } });
       cards.push({ t, url, svg });
     }
     res.type('html').send(qrPage(cards));
@@ -239,9 +239,9 @@ function qrPage(cards) {
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>QR-коды столов · QARASHAY</title>
 <link rel="stylesheet" href="/style.css"><style>
 body{background:#fff}.qrs{display:grid;grid-template-columns:repeat(2,90mm);gap:8mm;justify-content:center;padding:10mm}
-.qr{width:90mm;height:128mm;box-sizing:border-box;border:1px dashed #bbb;background:#FEF7F2;padding:9mm 9mm 7mm;display:flex;flex-direction:column;align-items:center;text-align:center;break-inside:avoid}
-.qr .logo{font-size:30px}.qr .tno{font:800 24px Montserrat;color:#111;margin:4mm 0 5mm}.qr svg{width:58mm;height:58mm}
-.qr .hint{font:600 15px/1.35 Montserrat;color:#870405;margin-top:6mm}.qr .url{font:10px Montserrat;color:#777;margin-top:auto;word-break:break-all}
+.qr{width:90mm;height:128mm;box-sizing:border-box;border:1px dashed #bbb;background:#F5EEE1;padding:9mm 9mm 7mm;display:flex;flex-direction:column;align-items:center;text-align:center;break-inside:avoid}
+.qr .logo{font-size:30px}.qr .tno{font:900 24px Nunito;color:#2B2A26;margin:4mm 0 5mm}.qr svg{width:58mm;height:58mm}
+.qr .hint{font:700 15px/1.35 Nunito;color:#2F4A35;margin-top:6mm}.qr .url{font:10px Nunito;color:#777;margin-top:auto;word-break:break-all}
 .bar{display:flex;gap:12px;justify-content:center;padding:16px}@media print{.bar{display:none}.qrs{padding:0}}
 </style></head><body>
 <div class="bar"><button class="btn" onclick="print()">Печать / сохранить в PDF</button></div>
