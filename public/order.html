@@ -8,10 +8,10 @@
 <link rel="stylesheet" href="/style.css">
 <style>
 .wrap{max-width:560px;margin:0 auto;padding:18px}
-.num{font:800 15px Nunito;color:var(--mu);margin:18px 0 0}
-h1{font:900 32px/1.1 Nunito;color:var(--green-d);margin:4px 0 14px}
+.num{font:800 15px Montserrat;color:var(--mu);margin:18px 0 0}
+h1{font:900 32px/1.1 Montserrat;color:var(--green-d);margin:4px 0 14px}
 .steps{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:10px}
-.steps li{display:flex;align-items:center;gap:12px;font-weight:800;color:#b5ad9c}
+.steps li{display:flex;align-items:center;gap:12px;font-weight:700;color:#b9aaa4}
 .steps li i{width:28px;height:28px;border-radius:999px;border:3px solid currentColor;flex:none;display:grid;place-items:center;font-style:normal;font-size:14px}
 .steps li.done{color:var(--ink)}.steps li.done i{background:var(--green);border-color:var(--green);color:#fff}
 .steps li.now{color:var(--orange)}
@@ -24,7 +24,7 @@ h1{font:900 32px/1.1 Nunito;color:var(--green-d);margin:4px 0 14px}
 </style>
 </head>
 <body>
-<header class="top" id="top"><a class="brand" href="/" aria-label="QARASHAY, в меню"><span class="mark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14z"/><path d="M5 19l8-8"/></svg></span><span><b class="logo">QARASHAY</b><small>кофе · бургеры · бабл ти</small></span></a></header>
+<header class="top" id="top"><a class="logo" href="/" aria-label="QARASHAY, в меню">QARASHAY</a></header>
 <main class="wrap" id="root"><p class="muted">Загружаем заказ…</p></main>
 <script type="module">
 const money = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
