@@ -6,6 +6,7 @@ import QRCode from 'qrcode';
 import { MENU } from './menu.js';
 import { openDb, Orders } from './db.js';
 import { paymeHandler } from './payments/payme.js';
+import { buildReport, reportCsv, dayKey, dayRange, dayStart, validDay } from './report.js';
 import { clickHandlers } from './payments/click.js';
 
 const PUBLIC = fileURLToPath(new URL('./public/', import.meta.url));
@@ -31,6 +32,8 @@ export function config(env = process.env) {
     click: { serviceId: env.CLICK_SERVICE_ID || '', merchantId: env.CLICK_MERCHANT_ID || '', secret: env.CLICK_SECRET_KEY || '' },
     demo: env.DEMO_PAYMENTS === '1',
     behindProxy: !!(env.RENDER || env.RAILWAY_ENVIRONMENT || env.TRUST_PROXY === '1'),
+    // the cafe's clock for days and reports, in minutes from UTC (Uzbekistan: +5 h)
+    utcOffset: /^-?\d+$/.test(env.UTC_OFFSET_MINUTES ?? '') ? Number(env.UTC_OFFSET_MINUTES) : 300,
   };
 }
 
@@ -49,7 +52,7 @@ function limit(max, windowMs, message) {
 
 export function createApp(cfg) {
   const db = openDb(cfg.dbFile);
-  const orders = new Orders(db, { tables: cfg.tables });
+  const orders = new Orders(db, { tables: cfg.tables, utcOffset: cfg.utcOffset });
   const app = express();
   app.disable('x-powered-by');
   if (cfg.behindProxy) app.set('trust proxy', 1);
@@ -169,8 +172,21 @@ export function createApp(cfg) {
     res.json({ ok: true });
   });
 
-  const startOfDay = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
-  app.get('/api/kassa/orders', guard, (req, res) => res.json({ orders: orders.since(startOfDay()).map(publicOrder), methods }));
+  app.get('/api/kassa/orders', guard, (req, res) => res.json({ orders: orders.since(dayStart(Date.now(), cfg.utcOffset)).map(publicOrder), methods }));
+
+  // ---------- daily report ----------
+  const report = (req) => {
+    const date = validDay(req.query.date) ? req.query.date : dayKey(Date.now(), cfg.utcOffset);
+    const { from, to } = dayRange(date, cfg.utcOffset);
+    return buildReport(orders.between(from, to), { date, offsetMin: cfg.utcOffset });
+  };
+  app.get('/api/kassa/report', guard, (req, res) => res.json({ ...report(req), today: dayKey(Date.now(), cfg.utcOffset) }));
+  app.get('/api/kassa/report.csv', guard, (req, res) => {
+    const r = report(req);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="qarashay-otchet-${r.date}.csv"`);
+    res.send(reportCsv(r));
+  });
 
   app.post('/api/kassa/orders/:id/status', guard, (req, res) => {
     try {
@@ -209,6 +225,7 @@ export function createApp(cfg) {
   // ---------- pages ----------
   app.get('/order/:id', (req, res) => res.sendFile(PUBLIC + 'order.html'));
   app.get('/kassa', (req, res) => res.sendFile(PUBLIC + 'kassa.html'));
+  app.get('/kassa/report', (req, res) => res.sendFile(PUBLIC + 'report.html'));
   app.use(express.static(PUBLIC, {
     maxAge: '1d', index: 'index.html',
     // pages and code must update right away after a menu change; fonts and photos may be cached

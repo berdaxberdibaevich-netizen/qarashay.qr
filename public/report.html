@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Отчёт за день · QARASHAY</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+body{background:#f3ebe6}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 20px;background:var(--paper);border-bottom:2px solid var(--rule);position:sticky;top:0;z-index:3}
+.bar .logo{font-size:26px}.bar h1{font-weight:800;font-size:18px}
+.bar .sp{flex:1}
+.small{min-height:42px;padding:0 14px;font-size:14px;border-radius:10px}
+.day{display:flex;align-items:center;gap:6px}
+.day input{font:inherit;font-weight:700;height:42px;border:2px solid #e1d2cb;border-radius:10px;padding:0 10px;background:#fff}
+.day button.arrow{width:42px;height:42px;border-radius:10px;border:2px solid var(--red);background:transparent;color:var(--red);font-weight:800;font-size:18px}
+.wrapr{max-width:1100px;margin:0 auto;padding:18px 20px 40px}
+.ptitle{display:none}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.kpi{background:#fff;border-radius:16px;padding:14px 16px}
+.kpi span{display:block;font-size:13px;color:var(--mu);font-weight:700}
+.kpi b{display:block;font-size:24px;font-weight:800;margin-top:4px;white-space:nowrap}
+.kpi.main{background:var(--red);color:#fff;grid-column:span 2}.kpi.main span{color:#f3d6d3}.kpi.main b{font-size:30px}
+.kpi small{display:block;color:var(--mu);font-size:12.5px;margin-top:2px}
+.warn{background:#fff4d6;border-radius:14px;padding:12px 16px;margin:14px 0 0;font-size:14px}
+.warn li{margin:3px 0}.warn ul{margin:4px 0 0;padding-left:18px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-top:14px}
+.box{background:#fff;border-radius:16px;padding:14px 16px}
+.box h2{font-size:15px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--red);margin-bottom:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--mu);font-weight:700;padding:6px 8px;border-bottom:2px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.sum td{font-weight:800;border-bottom:0;border-top:2px solid var(--rule)}
+tr.off td{color:#9a8f8a}
+.barc{position:relative;height:8px;border-radius:9px;background:var(--soft);margin-top:4px}
+.barc i{position:absolute;inset:0 auto 0 0;border-radius:9px;background:var(--red)}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 6px;background:var(--soft)}
+.tag.ok{background:#e3f4e8;color:var(--ok)}.tag.no{background:#fdecea;color:#8a1c12}.tag.wait{background:#fff1dc;color:var(--warn)}.tag.demo{background:#ffe08a;color:#5a3d00}
+.empty{color:var(--mu);padding:30px 0;text-align:center}
+#need{max-width:420px;margin:14vh auto;background:#fff;border-radius:20px;padding:26px;text-align:center}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff;font-size:12px}
+  .bar,.noprint{display:none!important}
+  .wrapr{padding:0;max-width:none}
+  .ptitle{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:10px}
+  .ptitle .logo{font-size:22px}
+  .kpi,.box{border:1px solid #ccc;break-inside:avoid}
+  .kpi.main{background:#fff;color:#000}.kpi.main span{color:#555}
+  .grid2{display:block}.box{margin-top:10px}
+  table{font-size:11px}
+}
+</style>
+</head>
+<body>
+<div id="need" hidden>
+  <div class="logo" style="font-size:30px">QARASHAY</div>
+  <p class="muted">Отчёт открывается после входа в кассу.</p>
+  <a class="btn block" href="/kassa">Войти в кассу</a>
+</div>
+
+<div id="app" hidden>
+  <div class="bar">
+    <a class="logo" href="/kassa" aria-label="Вернуться в кассу">QARASHAY</a><h1>Отчёт за день</h1>
+    <div class="day">
+      <button class="arrow" type="button" id="prev" aria-label="Предыдущий день">‹</button>
+      <input type="date" id="date" aria-label="Дата отчёта">
+      <button class="arrow" type="button" id="next" aria-label="Следующий день">›</button>
+      <button class="btn small ghost" type="button" id="today">Сегодня</button>
+    </div>
+    <span class="sp"></span>
+    <button class="btn small ghost" type="button" onclick="print()">Печать / PDF</button>
+    <a class="btn small" id="csv" href="#">Скачать для Excel</a>
+    <a class="btn small ghost" href="/kassa">← Касса</a>
+  </div>
+  <main class="wrapr" id="out"><p class="empty">Загружаем отчёт…</p></main>
+</div>
+
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const money = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const human = (d) => { const [y, m, day] = d.split('-').map(Number); return `${day} ${MONTHS[m - 1]} ${y}`; };
+const shift = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const METHOD = { payme: 'Payme', click: 'Click', cash: 'Касса', demo: 'Демо' };
+const STATUS = { new: 'Новый', cooking: 'Готовится', ready: 'Готов', done: 'Выдан', cancelled: 'Отменён' };
+let today = null;
+
+function bar(v, max) { return `<div class="barc"><i style="width:${max ? Math.max(2, (v / max) * 100) : 0}%"></i></div>`; }
+
+function payTag(o) {
+  if (o.payment === 'paid' && o.method === 'demo') return '<span class="tag demo">Демо</span>';
+  if (o.payment === 'paid') return `<span class="tag ok">${METHOD[o.method] || o.method}</span>`;
+  if (o.payment === 'cancelled') return '<span class="tag no">Возврат</span>';
+  return '<span class="tag wait">Не оплачен</span>';
+}
+
+function view(r) {
+  const a = r.attention, notes = [];
+  if (a.cancelledAfterPay.count) notes.push(`Отменены после оплаты: <b>${a.cancelledAfterPay.count}</b> на ${money(a.cancelledAfterPay.sum)} сум — проверьте, вернули ли деньги клиентам.`);
+  if (a.refunded.count) notes.push(`Оплата отменена или возвращена через Payme/Click: <b>${a.refunded.count}</b> на ${money(a.refunded.sum)} сум.`);
+  if (a.unpaid.count) notes.push(`Заказы без оплаты: <b>${a.unpaid.count}</b> на ${money(a.unpaid.sum)} сум (клиент не оплатил).`);
+  if (a.demo.count) notes.push(`Демо-оплаты без денег: <b>${a.demo.count}</b> на ${money(a.demo.sum)} сум.`);
+  const m = r.byMethod, maxSec = Math.max(0, ...r.sections.map((s) => s.sum)), maxH = Math.max(0, ...r.hours.map((h) => h.sum));
+  const kpi = (label, v, sub, cls = '') => `<div class="kpi ${cls}"><span>${label}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  $('#out').innerHTML = `
+    <div class="ptitle"><span class="logo">QARASHAY</span><b>Отчёт за ${human(r.date)}</b></div>
+    <div class="kpis">
+      ${kpi('Выручка', money(r.revenue) + ' сум', '', 'main')}
+      ${kpi('Оплаченных заказов', r.paidCount, `${r.itemsCount} позиций`)}
+      ${kpi('Средний чек', money(r.avgCheck) + ' сум')}
+      ${kpi('Payme', money(m.payme.sum), `${m.payme.count} заказ.`)}
+      ${kpi('Click', money(m.click.sum), `${m.click.count} заказ.`)}
+      ${kpi('Оплачено на кассе', money(m.cash.sum), `${m.cash.count} заказ.`)}
+    </div>
+    ${notes.length ? `<div class="warn"><b>Обратите внимание</b> (в выручку не входят):<ul>${notes.map((n) => `<li>${n}</li>`).join('')}</ul></div>` : ''}
+    ${r.orders.length === 0 ? '<p class="empty">За этот день заказов нет.</p>' : `
+    <div class="grid2">
+      <section class="box"><h2>Продано</h2>
+        <table><thead><tr><th>Позиция</th><th class="n">Кол-во</th><th class="n">Сумма</th></tr></thead><tbody>
+        ${r.items.map((i) => `<tr><td>${esc(i.name)}${i.size ? ' · ' + i.size : ''}<br><small class="muted">${esc(i.section)}</small></td><td class="n">${i.qty}</td><td class="n">${money(i.sum)}</td></tr>`).join('')}
+        <tr class="sum"><td>Итого</td><td class="n">${r.itemsCount}</td><td class="n">${money(r.revenue)}</td></tr></tbody></table>
+      </section>
+      <div>
+        <section class="box"><h2>По разделам</h2>
+          <table><tbody>${r.sections.map((s) => `<tr><td>${esc(s.name)}${bar(s.sum, maxSec)}</td><td class="n">${s.qty} шт.</td><td class="n">${money(s.sum)}</td></tr>`).join('')}</tbody></table>
+        </section>
+        <section class="box" style="margin-top:14px"><h2>По часам</h2>
+          <table><tbody>${r.hours.map((h) => `<tr><td>${String(h.hour).padStart(2, '0')}:00–${String(h.hour + 1).padStart(2, '0')}:00${bar(h.sum, maxH)}</td><td class="n">${h.count} заказ.</td><td class="n">${money(h.sum)}</td></tr>`).join('')}</tbody></table>
+        </section>
+        <section class="box" style="margin-top:14px"><h2>По столам</h2>
+          <table><tbody>${r.tables.map((t) => `<tr><td>Стол ${t.table}</td><td class="n">${t.count} заказ.</td><td class="n">${money(t.sum)}</td></tr>`).join('')}</tbody></table>
+        </section>
+      </div>
+    </div>
+    <section class="box" style="margin-top:14px"><h2>Все заказы за день (${r.orders.length})</h2>
+      <table><thead><tr><th>№</th><th>Время</th><th>Стол</th><th>Состав</th><th class="n">Сумма</th><th>Оплата</th><th>Статус</th></tr></thead><tbody>
+      ${r.orders.map((o) => `<tr class="${o.counted ? '' : 'off'}"><td>${o.num}</td><td>${o.time}</td><td>${o.table}</td><td>${esc(o.items)}${o.comment ? `<br><small class="muted">${esc(o.comment)}</small>` : ''}</td><td class="n">${money(o.total)}</td><td>${payTag(o)}</td><td>${STATUS[o.status] || o.status}</td></tr>`).join('')}
+      </tbody></table>
+      <p class="muted noprint">Серые строки не входят в выручку.</p>
+    </section>`}`;
+}
+
+async function load(date) {
+  const r = await fetch('/api/kassa/report' + (date ? `?date=${date}` : ''));
+  if (r.status === 401) { $('#app').hidden = true; $('#need').hidden = false; return; }
+  const data = await r.json();
+  today = data.today;
+  $('#need').hidden = true; $('#app').hidden = false;
+  $('#date').value = data.date; $('#date').max = today;
+  $('#next').disabled = data.date >= today;
+  $('#csv').href = `/api/kassa/report.csv?date=${data.date}`;
+  history.replaceState(null, '', data.date === today ? '/kassa/report' : `/kassa/report?date=${data.date}`);
+  document.title = `Отчёт за ${human(data.date)} · QARASHAY`;
+  view(data);
+}
+$('#date').onchange = () => $('#date').value && load($('#date').value);
+$('#prev').onclick = () => load(shift($('#date').value, -1));
+$('#next').onclick = () => { const d = shift($('#date').value, 1); if (d <= today) load(d); };
+$('#today').onclick = () => load();
+load(new URLSearchParams(location.search).get('date')).catch(() => { $('#out').innerHTML = '<p class="empty">Нет связи с сервером. Обновите страницу.</p>'; });
+</script>
+</body>
+</html>

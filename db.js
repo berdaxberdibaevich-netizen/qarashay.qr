@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { findItem, unitPrice } from './menu.js';
+import { dayStart } from './report.js';
 
 export function openDb(file) {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
@@ -30,11 +31,12 @@ export const PAYMENT = { pending: 'pending', paid: 'paid', cancelled: 'cancelled
 export const STATUSES = ['new', 'cooking', 'ready', 'done', 'cancelled'];
 
 export class Orders extends EventEmitter {
-  constructor(db, { tables }) {
+  constructor(db, { tables, utcOffset = 300 }) {
     super();
     this.setMaxListeners(100); // one listener per open kassa screen
     this.db = db;
     this.tables = tables;
+    this.utcOffset = utcOffset;
   }
 
   row(r) {
@@ -67,8 +69,8 @@ export class Orders extends EventEmitter {
     if (lines.some((l) => l.qty > 20)) throw new Error('Неверное количество');
     const total = lines.reduce((s, l) => s + l.price * l.qty, 0);
     const now = Date.now();
-    const start = new Date(now); start.setHours(0, 0, 0, 0);
-    const { n } = this.db.prepare('SELECT COUNT(*) AS n FROM orders WHERE created_at >= ?').get(start.getTime());
+    // order numbers start again from 1 every day, by the cafe's clock
+    const { n } = this.db.prepare('SELECT COUNT(*) AS n FROM orders WHERE created_at >= ?').get(dayStart(now, this.utcOffset));
     const order = {
       id: randomBytes(9).toString('base64url'), num: n + 1, table_no: t, items: lines, total,
       comment: String(comment || '').trim().slice(0, 200), method, payment: PAYMENT.pending,
@@ -112,5 +114,9 @@ export class Orders extends EventEmitter {
 
   since(ms) {
     return this.db.prepare('SELECT * FROM orders WHERE created_at >= ? ORDER BY created_at DESC').all(ms).map((r) => this.row(r));
+  }
+
+  between(from, to) {
+    return this.db.prepare('SELECT * FROM orders WHERE created_at >= ? AND created_at < ? ORDER BY created_at').all(from, to).map((r) => this.row(r));
   }
 }
